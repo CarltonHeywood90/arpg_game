@@ -2,6 +2,7 @@ from pathlib import Path
 import pygame
 from settings import (
     TILE_SIZE,
+    ASSET_ROOT,
     COLOR_DIRT,
     COLOR_DIRT_ALT,
     COLOR_STOCKADE,
@@ -36,13 +37,12 @@ class Arena:
         self.solid_rects: list[pygame.Rect] = []
         self.player_spawn: tuple[int, int] = (TILE_SIZE * 2, TILE_SIZE * 2)
 
-        self.dirt_tile = self._load_tile("assets/tiles/dirt.png")
-        self.stockade_tile = self._load_tile("assets/tiles/stockade.png")
+        self.dirt_tile = self._load_tile(ASSET_ROOT / "tiles" / "dirt.png")
+        self.stockade_tile = self._load_tile(ASSET_ROOT / "tiles" / "stockade.png")
 
         self._build_map()
 
-    def _load_tile(self, relative_path: str) -> pygame.Surface | None:
-        path = Path(relative_path)
+    def _load_tile(self, path: Path) -> pygame.Surface | None:
         if path.exists():
             img = pygame.image.load(path).convert_alpha()
             return pygame.transform.scale(img, (TILE_SIZE, TILE_SIZE))

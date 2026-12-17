@@ -1,3 +1,10 @@
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ASSET_ROOT = BASE_DIR / "assets"
+TILES_DIR = ASSET_ROOT / "tiles"
+SPRITES_DIR = ASSET_ROOT / "sprites"
+
 TILE_SIZE = 48
 FPS = 60
 
@@ -20,11 +27,22 @@ COLOR_PLAYER = (68, 150, 92)
 COLOR_ENEMY = (122, 168, 66)
 COLOR_BG = (30, 26, 23)
 
-#Combat Settings
+# Player combat & health settings
+PLAYER_MAX_HP = 5
+PLAYER_INVULN_TIME = 0.75
+PLAYER_KNOCKBACK = 22     # pixels pushed per hit (single-frame burst)
 SWORD_REACH = 48          # pixels forward from player hitbox edge
 SWORD_THICKNESS = 30      # hitbox width perpendicular to thrust
 SWORD_ACTIVE_TIME = 0.22  # slightly longer thrust so mid-swing frames are easier to catch
 SWORD_COOLDOWN = 0.26
-ENEMY_KNOCKBACK = 180     # pixels/sec impulse on hit
+
+# Enemy combat & health settings
+ENEMY_MAX_HP = 3
+ENEMY_CONTACT_DAMAGE = 1
+ENEMY_ATTACK_COOLDOWN = 0.6
+ENEMY_KNOCKBACK = 18      # pixels pushed per hit (single-frame burst)
 ENEMY_HIT_FLASH = 0.12    # seconds of hit feedback
 ENEMY_INVULN_TIME = 0.22  # prevents multi-frame double hits from one thrust
+
+# Debug toggles
+SHOW_DEBUG_HITBOXES = False  # set True to draw sword reach & enemy hit-flash boxes
