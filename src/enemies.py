@@ -299,6 +299,8 @@ class ShieldGuard(Enemy):
             self.block_flash_timer = max(0.0, self.block_flash_timer - dt)
         if self.stun_timer > 0:
             self._update_timers(dt)
+            if self.attack_cooldown_timer > 0:
+                self.attack_cooldown_timer = max(0.0, self.attack_cooldown_timer - dt)
             self.stun_timer = max(0.0, self.stun_timer - dt)
             self.is_moving = False
             return
@@ -412,6 +414,9 @@ class CinderImp(Enemy):
     ) -> None:
         if not self.is_alive:
             return
+        self._update_timers(dt)
+        if self.attack_cooldown_timer > 0:
+            self.attack_cooldown_timer = max(0.0, self.attack_cooldown_timer - dt)
         self.hop_phase = (self.hop_phase + 11.0 * dt) % math.tau
         self.dash_cooldown = max(0.0, self.dash_cooldown - dt)
         to_player = pygame.Vector2(
@@ -535,6 +540,9 @@ class ForgeWarden(Enemy):
     ) -> None:
         if not self.is_alive:
             return
+        self._update_timers(dt)
+        if self.attack_cooldown_timer > 0:
+            self.attack_cooldown_timer = max(0.0, self.attack_cooldown_timer - dt)
         self.pulse = (self.pulse + 4.5 * dt) % math.tau
         self.attack_cooldown = max(0.0, self.attack_cooldown - dt)
         to_player = pygame.Vector2(

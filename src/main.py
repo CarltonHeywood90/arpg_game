@@ -2,7 +2,7 @@ import random
 import sys
 import pygame
 from camera import Camera
-from enemies import ShieldGuard
+from enemies import EmberBolt, ShieldGuard
 from physics import DIRECTION_VECTORS
 from pickup import HealthPickup
 from player import Player
@@ -32,7 +32,7 @@ from main_world3_patch import (
     handle_forge_warden_defeat,
     is_north_door_unlocked,
 )
-
+from audio import AudioManager
 
 def draw_hp_bar(surface: pygame.Surface, x: int, y: int, hp: int, max_hp: int) -> None:
     """Draw a compact segmented pixel-style HP bar."""
@@ -55,6 +55,9 @@ def main() -> None:
     world = World()
     camera = Camera(SCREEN_WIDTH, SCREEN_HEIGHT)
     arena, enemies, room_data = world.load_room(START_ROOM)
+    audio = AudioManager()
+    audio.play_room_music(START_ROOM)
+    
     player = Player(*arena.player_spawn)
     pickups: list[HealthPickup] = []
     projectiles: list[Projectile] = []
@@ -77,6 +80,10 @@ def main() -> None:
             elif event.type == pygame.KEYDOWN:
                 if event.key == pygame.K_ESCAPE:
                     running = False
+                elif event.key == pygame.K_m:
+                    muted = audio.toggle_mute()
+                    toast_text = "Audio muted" if muted else "Audio unmuted"
+                    toast_timer = 1.5
                 elif event.key == pygame.K_SPACE and player.is_alive:
                     player.start_thrust()
                 elif event.key in (pygame.K_LSHIFT, pygame.K_RSHIFT) and player.is_alive:
@@ -90,6 +97,7 @@ def main() -> None:
                 elif event.key == pygame.K_r:
                     world.reset()
                     arena, enemies, room_data = world.load_room(START_ROOM)
+                    audio.play_room_music(START_ROOM)
                     player = Player(*arena.player_spawn)
                     pickups.clear()
                     projectiles.clear()
@@ -120,7 +128,9 @@ def main() -> None:
                 transition = None
             if transition is not None:
                 target_room, target_spawn = transition
+                audio.play_sfx("door")
                 arena, enemies, room_data = world.load_room(target_room)
+                audio.play_room_music(target_room)
                 player.set_position(*target_spawn)
                 player.hit_targets.clear()
                 pickups.clear()
@@ -179,10 +189,13 @@ def main() -> None:
 
             if proj.owner == "enemy":
                 if parry_rect is not None and proj.rect.colliderect(parry_rect):
-                    proj.owner = "player"
-                    proj.velocity = -proj.velocity * REFLECT_SPEED_MULT
-                    proj.color = (118, 240, 255)
-                    proj.remaining = 3.0
+                    if isinstance(proj, EmberBolt):
+                        proj.reflect()
+                    else:
+                        proj.owner = "player"
+                        proj.velocity = -proj.velocity * REFLECT_SPEED_MULT
+                        proj.color = (118, 240, 255)
+                        proj.remaining = 3.0
                     print("[PARRY] Reflected projectile!")
                 elif player.is_alive and proj.rect.colliderect(player.rect):
                     if player.take_damage(
@@ -248,6 +261,15 @@ def main() -> None:
                 elif not player.is_parrying:
                     enemy.try_contact_attack(player, arena.solid_rects)
 
+        victory_flag, victory_toast = handle_forge_warden_defeat(
+            enemies,
+            victory_flag,
+        )
+        if victory_toast is not None:
+            toast_text = victory_toast
+            toast_timer = 4.0
+            world.flags.add(room_data.get("victory_flag", "ashen_forge_cleared"))
+
         # Remove defeated enemies, roll drops, and mark cleared rooms
         had_enemies = bool(enemies)
         survivors = []
@@ -260,15 +282,6 @@ def main() -> None:
         if had_enemies and not enemies:
             world.mark_room_cleared()
             print(f"[CLEARED] {world.current_room_id}")
-
-        victory_flag, victory_toast = handle_forge_warden_defeat(
-            enemies,
-            victory_flag,
-        )
-        if victory_toast is not None:
-            toast_text = victory_toast
-            toast_timer = 4.0
-            world.flags.add(room_data.get("victory_flag", "ashen_forge_cleared"))
 
         # Spike hazards (ignored while dashing with Windstep Boots)
         if player.is_alive and not player.is_dashing:
