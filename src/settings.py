@@ -48,7 +48,7 @@ DASH_DURATION = 0.16      # seconds
 DASH_COOLDOWN = 0.55      # seconds
 
 # Enemy combat & health settings
-ENEMY_MAX_HP = 3
+ENEMY_MAX_HP = 2
 ENEMY_CONTACT_DAMAGE = 1
 ENEMY_ATTACK_COOLDOWN = 0.6
 ENEMY_KNOCKBACK = 18      # pixels pushed per hit (single-frame burst)
@@ -65,7 +65,7 @@ CHARGER_TELEGRAPH_TIME = 0.55
 CHARGER_STUN_TIME = 0.7
 
 # Pickup drops
-HEALTH_DROP_CHANCE = 0.5     # 50% chance on enemy defeat
+HEALTH_DROP_CHANCE = 0.75     # 50% chance on enemy defeat
 HEALTH_DROP_AMOUNT = 1
 HEALTH_DROP_LIFETIME = 12.0  # seconds before despawning (blinks in last 2s)
 
