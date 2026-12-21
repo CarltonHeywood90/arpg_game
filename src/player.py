@@ -1,8 +1,10 @@
 import pygame
+from chakram import EmberChakram
 from entity import Character
 from physics import DIRECTION_VECTORS, move_and_collide
 from settings import (
     COLOR_PLAYER,
+    CHAKRAM_COOLDOWN,
     DASH_COOLDOWN,
     DASH_DURATION,
     DASH_SPEED,

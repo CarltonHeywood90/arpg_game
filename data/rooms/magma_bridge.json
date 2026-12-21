@@ -58,6 +58,7 @@
         11,
         0
       ],
+      "width": 2,
       "direction": "north",
       "target_room": "forge_core",
       "target_tile": [

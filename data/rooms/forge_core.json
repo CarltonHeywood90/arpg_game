@@ -46,6 +46,7 @@
         11,
         15
       ],
+      "width": 2,
       "direction": "south",
       "target_room": "magma_bridge",
       "target_tile": [
