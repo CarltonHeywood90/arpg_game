@@ -11,6 +11,7 @@ from settings import (
     PLAYER_INVULN_TIME,
     PLAYER_KNOCKBACK,
     SHOW_DEBUG_HITBOXES,
+    SPRITES_DIR,
     TILE_SIZE,
 )
 
@@ -28,7 +29,7 @@ class Enemy(Character):
             x=x,
             y=y,
             speed=ENEMY_SPEED,
-            sprite_dir="assets/sprites/enemy",
+            sprite_dir=SPRITES_DIR / "enemy",
             fallback_color=COLOR_ENEMY,
             outline_color=(52, 74, 24),
             max_hp=hp,
@@ -84,6 +85,7 @@ class Enemy(Character):
         dt: float,
         player_rect: pygame.Rect,
         solid_rects: list[pygame.Rect],
+        projectiles=None,
     ) -> None:
         self._update_timers(dt)
         if self.attack_cooldown_timer > 0:
@@ -107,12 +109,13 @@ class Enemy(Character):
         self._move_with_facing(direction, dt, solid_rects)
         self._update_animation(dt)
 
-    def draw(self, surface: pygame.Surface) -> None:
-        super().draw(surface)
+    def draw(self, surface: pygame.Surface, camera=None) -> None:
+        super().draw(surface, camera=camera)
         if SHOW_DEBUG_HITBOXES and self.hit_flash_timer > 0:
+            draw_rect = camera.apply_rect(self.rect) if camera else self.rect
             flash_rect = pygame.Rect(
-                self.rect.centerx - TILE_SIZE // 2,
-                self.rect.centery - TILE_SIZE // 2,
+                draw_rect.centerx - TILE_SIZE // 2,
+                draw_rect.centery - TILE_SIZE // 2,
                 TILE_SIZE,
                 TILE_SIZE,
             )

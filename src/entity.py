@@ -16,7 +16,7 @@ class Character:
         x: int,
         y: int,
         speed: float,
-        sprite_dir: str,
+        sprite_dir: str | Path,
         fallback_color: tuple[int, int, int],
         outline_color: tuple[int, int, int],
         max_hp: int = 1,
@@ -56,6 +56,12 @@ class Character:
         if self.hit_flash_timer > 0:
             self.hit_flash_timer = max(0.0, self.hit_flash_timer - dt)
 
+    def set_position(self, x: int, y: int) -> None:
+        """Move entity directly to a tile/pixel spawn while preserving collider margin."""
+        margin = 8
+        self.rect.topleft = (x + margin // 2, y + margin // 2)
+        self.pos.update(self.rect.topleft)
+
     def take_damage(
         self,
         amount: int,
@@ -81,7 +87,7 @@ class Character:
 
     def _load_animations(
         self,
-        sprite_dir: str,
+        sprite_dir: str | Path,
         extra_poses: tuple[str, ...] = (),
     ) -> dict[str, dict[str, pygame.Surface]]:
         base = Path(sprite_dir)
@@ -149,14 +155,15 @@ class Character:
         desired_pose = WALK_SEQUENCE[self.anim_index]
         return dir_frames.get(desired_pose) or dir_frames.get("idle")
 
-    def draw(self, surface: pygame.Surface) -> None:
+    def draw(self, surface: pygame.Surface, camera=None) -> None:
+        draw_rect = camera.apply_rect(self.rect) if camera else self.rect
         sprite = self._get_current_sprite()
         if sprite:
-            draw_x = self.rect.centerx - TILE_SIZE // 2
-            draw_y = self.rect.centery - TILE_SIZE // 2
+            draw_x = draw_rect.centerx - TILE_SIZE // 2
+            draw_y = draw_rect.centery - TILE_SIZE // 2
             surface.blit(sprite, (draw_x, draw_y))
         else:
-            pygame.draw.rect(surface, self.fallback_color, self.rect, border_radius=6)
+            pygame.draw.rect(surface, self.fallback_color, draw_rect, border_radius=6)
             pygame.draw.rect(
-                surface, self.outline_color, self.rect, width=2, border_radius=6
+                surface, self.outline_color, draw_rect, width=2, border_radius=6
             )
