@@ -2,6 +2,7 @@ import random
 import sys
 import pygame
 from camera import Camera
+from enemies import ShieldGuard
 from physics import DIRECTION_VECTORS
 from pickup import HealthPickup
 from player import Player
@@ -12,24 +13,28 @@ from settings import (
     ENEMY_KNOCKBACK,
     FPS,
     HEALTH_DROP_CHANCE,
+    PARRY_STUN_TIME,
     PLAYER_INVULN_TIME,
     PLAYER_KNOCKBACK,
+    REFLECT_SPEED_MULT,
     SCREEN_HEIGHT,
     SCREEN_WIDTH,
     SHOW_DEBUG_HITBOXES,
     SPIKE_DAMAGE,
     START_ROOM,
+    TILE_SIZE,
 )
 from world import World
+from chakram import EmberChakram
+from brazier_hook import load_braziers, update_braziers
+from main_world3_patch import (
+    draw_victory_banner,
+    handle_forge_warden_defeat,
+    is_north_door_unlocked,
+)
 
 
-def draw_hp_bar(
-    surface: pygame.Surface,
-    x: int,
-    y: int,
-    hp: int,
-    max_hp: int,
-) -> None:
+def draw_hp_bar(surface: pygame.Surface, x: int, y: int, hp: int, max_hp: int) -> None:
     """Draw a compact segmented pixel-style HP bar."""
     seg_w, seg_h, gap = 16, 12, 3
     for i in range(max_hp):
@@ -42,17 +47,20 @@ def draw_hp_bar(
 def main() -> None:
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
-    pygame.display.set_caption("Training Arena - Ironwood Vertical Slice")
+    pygame.display.set_caption("Training Arena - Ironwood & Sunken Bastion")
     clock = pygame.time.Clock()
     font = pygame.font.SysFont(None, 24)
     banner_font = pygame.font.SysFont(None, 32)
 
     world = World()
     camera = Camera(SCREEN_WIDTH, SCREEN_HEIGHT)
-    arena, enemies, _ = world.load_room(START_ROOM)
+    arena, enemies, room_data = world.load_room(START_ROOM)
     player = Player(*arena.player_spawn)
     pickups: list[HealthPickup] = []
     projectiles: list[Projectile] = []
+    active_chakram: EmberChakram | None = None
+    braziers = load_braziers(room_data, TILE_SIZE)
+    victory_flag = False
     toast_text = ""
     toast_timer = 0.0
     camera.snap_to(player.rect, arena.width, arena.height)
@@ -73,14 +81,29 @@ def main() -> None:
                     player.start_thrust()
                 elif event.key in (pygame.K_LSHIFT, pygame.K_RSHIFT) and player.is_alive:
                     player.start_dash()
+                elif event.key in (pygame.K_e, pygame.K_k) and player.is_alive:
+                    player.start_parry()
+                elif event.key in (pygame.K_f, pygame.K_j) and player.is_alive:
+                    thrown = player.throw_chakram(active_chakram)
+                    if thrown is not None:
+                        active_chakram = thrown
                 elif event.key == pygame.K_r:
                     world.reset()
-                    arena, enemies, _ = world.load_room(START_ROOM)
+                    arena, enemies, room_data = world.load_room(START_ROOM)
                     player = Player(*arena.player_spawn)
                     pickups.clear()
                     projectiles.clear()
+                    active_chakram = None
+                    braziers = load_braziers(room_data, TILE_SIZE)
+                    victory_flag = False
                     toast_timer = 0.0
                     camera.snap_to(player.rect, arena.width, arena.height)
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 3 and player.is_alive:
+                player.start_parry()
+            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 2 and player.is_alive:
+                thrown = player.throw_chakram(active_chakram)
+                if thrown is not None:
+                    active_chakram = thrown
 
         world.update(dt)
         player.update(dt, arena.solid_rects)
@@ -88,36 +111,48 @@ def main() -> None:
         # Doorway transition between rooms
         if player.is_alive:
             transition = world.check_door_transition(arena, player.rect)
+            if (
+                transition is not None
+                and world.current_room_id == "cinder_hall"
+                and transition[0] == "magma_bridge"
+                and not is_north_door_unlocked(room_data, braziers)
+            ):
+                transition = None
             if transition is not None:
                 target_room, target_spawn = transition
-                arena, enemies, _ = world.load_room(target_room)
+                arena, enemies, room_data = world.load_room(target_room)
                 player.set_position(*target_spawn)
                 player.hit_targets.clear()
                 pickups.clear()
                 projectiles.clear()
+                active_chakram = None
+                braziers = load_braziers(room_data, TILE_SIZE)
                 camera.snap_to(player.rect, arena.width, arena.height)
                 print(f"[ROOM] Entered {arena.name} ({target_room})")
+                
 
-        # Relic pickup (Windstep Boots)
-        if player.is_alive and arena.relic is not None:
-            if player.rect.colliderect(arena.relic["rect"]):
-                relic_id = arena.relic["id"]
-                relic_name = arena.relic["name"]
-                world.flags.add(relic_id)
-                if relic_id == "boots":
-                    player.has_dash = True
-                arena.relic = None
+        # Relic pickups (Windstep Boots / Aegis Buckler)
+        if player.is_alive and arena.relic is not None and player.rect.colliderect(arena.relic["rect"]):
+            relic_id = arena.relic["id"]
+            relic_name = arena.relic["name"]
+            world.flags.add(relic_id)
+            if relic_id == "boots":
+                player.has_dash = True
                 toast_text = f"Earned {relic_name}! Press SHIFT to dash"
-                toast_timer = 3.5
-                print(f"[RELIC] Obtained {relic_name} ({relic_id})")
+            elif relic_id == "buckler":
+                player.has_parry = True
+                toast_text = f"Earned {relic_name}! Press E / Right-Click to parry"
+            elif relic_id == "chakram":
+                player.has_chakram = True
+                toast_text = f"Earned {relic_name}! Press F / J to throw"
+            arena.relic = None
+            toast_timer = 3.8
+            print(f"[RELIC] Obtained {relic_name} ({relic_id})")
 
-        # Pause enemy AI while player is defeated so they hold still behind the banner
+        # Enemy updates (paused while player defeated)
         if player.is_alive:
             for enemy in enemies:
-                try:
-                    enemy.update(dt, player.rect, arena.solid_rects, projectiles)
-                except TypeError:
-                    enemy.update(dt, player.rect, arena.solid_rects)
+                enemy.update(dt, player.rect, arena.solid_rects, projectiles)
 
         # Sword hits
         sword_hitbox = player.get_sword_hitbox()
@@ -135,6 +170,84 @@ def main() -> None:
                     if hit:
                         player.hit_targets.add(id(enemy))
 
+        # Projectiles: parry reflection, player hit, reflected enemy hit
+        parry_rect = player.get_parry_rect()
+        for proj in projectiles:
+            proj.update(dt, arena.solid_rects)
+            if not proj.is_alive:
+                continue
+
+            if proj.owner == "enemy":
+                if parry_rect is not None and proj.rect.colliderect(parry_rect):
+                    proj.owner = "player"
+                    proj.velocity = -proj.velocity * REFLECT_SPEED_MULT
+                    proj.color = (118, 240, 255)
+                    proj.remaining = 3.0
+                    print("[PARRY] Reflected projectile!")
+                elif player.is_alive and proj.rect.colliderect(player.rect):
+                    if player.take_damage(
+                        amount=proj.damage,
+                        knockback_dir=proj.velocity,
+                        solid_rects=arena.solid_rects,
+                        knockback_px=PLAYER_KNOCKBACK,
+                        invuln_time=PLAYER_INVULN_TIME,
+                    ):
+                        proj.alive = False
+            else:
+                for enemy in enemies:
+                    if proj.rect.colliderect(enemy.rect):
+                        if isinstance(enemy, ShieldGuard):
+                            enemy.stun(PARRY_STUN_TIME)
+                            hit = enemy.take_damage(
+                                amount=1,
+                                knockback_dir=proj.velocity,
+                                solid_rects=arena.solid_rects,
+                                knockback_px=ENEMY_KNOCKBACK,
+                                invuln_time=ENEMY_INVULN_TIME,
+                                bypass_shield=True,
+                            )
+                        else:
+                            hit = enemy.take_damage(
+                                amount=1,
+                                knockback_dir=proj.velocity,
+                                solid_rects=arena.solid_rects,
+                                knockback_px=ENEMY_KNOCKBACK,
+                                invuln_time=ENEMY_INVULN_TIME,
+                            )
+                        if hit:
+                            proj.alive = False
+                            break
+        projectiles = [p for p in projectiles if p.is_alive]
+
+        if active_chakram is not None:
+            active_chakram.update(dt, player.rect, arena.solid_rects)
+            if active_chakram.is_alive:
+                for enemy in enemies:
+                    if id(enemy) not in active_chakram.hit_set and active_chakram.rect.colliderect(enemy.rect):
+                        hit = enemy.take_damage(
+                            amount=active_chakram.damage,
+                            knockback_dir=active_chakram.velocity,
+                            solid_rects=arena.solid_rects,
+                            knockback_px=ENEMY_KNOCKBACK,
+                            invuln_time=ENEMY_INVULN_TIME,
+                        )
+                        if hit:
+                            active_chakram.hit_set.add(id(enemy))
+            else:
+                active_chakram = None
+
+        update_braziers(braziers, active_chakram)
+
+        # Melee parry stagger & enemy contact attacks
+        if player.is_alive:
+            for enemy in enemies:
+                if parry_rect is not None and enemy.rect.colliderect(parry_rect) and hasattr(enemy, "stun"):
+                    enemy.stun(PARRY_STUN_TIME)
+                    enemy.attack_cooldown_timer = max(enemy.attack_cooldown_timer, 0.8)
+                    print(f"[PARRY] Staggered {enemy.__class__.__name__}!")
+                elif not player.is_parrying:
+                    enemy.try_contact_attack(player, arena.solid_rects)
+
         # Remove defeated enemies, roll drops, and mark cleared rooms
         had_enemies = bool(enemies)
         survivors = []
@@ -148,19 +261,14 @@ def main() -> None:
             world.mark_room_cleared()
             print(f"[CLEARED] {world.current_room_id}")
 
-        # Update projectiles & check hits
-        for proj in projectiles:
-            proj.update(dt, arena.solid_rects)
-            if proj.is_alive and player.is_alive and proj.rect.colliderect(player.rect):
-                if player.take_damage(
-                    amount=proj.damage,
-                    knockback_dir=proj.velocity,
-                    solid_rects=arena.solid_rects,
-                    knockback_px=PLAYER_KNOCKBACK,
-                    invuln_time=PLAYER_INVULN_TIME,
-                ):
-                    proj.alive = False
-        projectiles = [p for p in projectiles if p.is_alive]
+        victory_flag, victory_toast = handle_forge_warden_defeat(
+            enemies,
+            victory_flag,
+        )
+        if victory_toast is not None:
+            toast_text = victory_toast
+            toast_timer = 4.0
+            world.flags.add(room_data.get("victory_flag", "ashen_forge_cleared"))
 
         # Spike hazards (ignored while dashing with Windstep Boots)
         if player.is_alive and not player.is_dashing:
@@ -185,15 +293,12 @@ def main() -> None:
             pickup.try_collect(player)
         pickups = [p for p in pickups if p.is_alive]
 
-        # Enemy contact attacks against player
-        if player.is_alive:
-            for enemy in enemies:
-                enemy.try_contact_attack(player, arena.solid_rects)
-
         camera.update(player.rect, arena.width, arena.height, dt)
 
         screen.fill(COLOR_BG)
         arena.draw(screen, camera=camera)
+        for brazier in braziers:
+            brazier.draw(screen, camera=camera, time_sec=pygame.time.get_ticks() / 1000.0)
 
         for pickup in pickups:
             pickup.draw(screen, camera=camera)
@@ -201,6 +306,8 @@ def main() -> None:
             enemy.draw(screen, camera=camera)
         for proj in projectiles:
             proj.draw(screen, camera=camera)
+        if active_chakram is not None:
+            active_chakram.draw(screen, camera=camera)
         player.draw(screen, camera=camera)
 
         if SHOW_DEBUG_HITBOXES and sword_hitbox is not None:
@@ -209,35 +316,26 @@ def main() -> None:
             )
 
         # HUD
-        draw_hp_bar(screen, 12, 12, player.hp, player.max_hp)
-        dash_hint = "  SHIFT: Dash" if player.has_dash else ""
-        hud_text = font.render(
-            f"{arena.name}  |  Foes: {len(enemies)}  |  SPACE: Thrust{dash_hint}  R: Restart",
-            True,
-            (245, 238, 220),
-        )
-        screen.blit(hud_text, (12 + player.max_hp * 19 + 10, 10))
+        draw_hp_bar(screen, 16, 16, player.hp, player.max_hp)
+        room_label = font.render(arena.name, True, (235, 224, 198))
+        screen.blit(room_label, (16, 36))
+        draw_victory_banner(screen, font, victory_flag)
 
-        if toast_timer > 0:
-            overlay = pygame.Surface((SCREEN_WIDTH, 48), pygame.SRCALPHA)
-            overlay.fill((18, 28, 34, 210))
-            screen.blit(overlay, (0, SCREEN_HEIGHT - 64))
-            msg = banner_font.render(toast_text, True, (180, 240, 255))
-            screen.blit(msg, msg.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT - 40)))
+        if toast_timer > 0 and toast_text:
+            toast_surf = font.render(toast_text, True, (255, 232, 140))
+            toast_rect = toast_surf.get_rect(center=(SCREEN_WIDTH // 2, 48))
+            bg_rect = toast_rect.inflate(18, 10)
+            pygame.draw.rect(screen, (28, 22, 18), bg_rect, border_radius=4)
+            pygame.draw.rect(screen, (245, 214, 108), bg_rect, width=1, border_radius=4)
+            screen.blit(toast_surf, toast_rect)
 
         if not player.is_alive:
-            overlay = pygame.Surface((SCREEN_WIDTH, 64), pygame.SRCALPHA)
-            overlay.fill((20, 16, 14, 200))
-            screen.blit(overlay, (0, SCREEN_HEIGHT // 2 - 32))
-            defeated_text = banner_font.render(
-                "Defeated! Press R to restart",
-                True,
-                (245, 220, 200),
-            )
-            screen.blit(
-                defeated_text,
-                defeated_text.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2)),
-            )
+            banner = banner_font.render("Defeated - Press R to Restart", True, (255, 214, 200))
+            banner_rect = banner.get_rect(center=(SCREEN_WIDTH // 2, SCREEN_HEIGHT // 2))
+            bg_rect = banner_rect.inflate(28, 18)
+            pygame.draw.rect(screen, (32, 18, 18), bg_rect, border_radius=6)
+            pygame.draw.rect(screen, (205, 58, 52), bg_rect, width=2, border_radius=6)
+            screen.blit(banner, banner_rect)
 
         pygame.display.flip()
 

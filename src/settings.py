@@ -47,27 +47,76 @@ DASH_SPEED = 540          # pixels per second during dash
 DASH_DURATION = 0.16      # seconds
 DASH_COOLDOWN = 0.55      # seconds
 
+# World 2 relic: Aegis Buckler (parry & reflect)
+PARRY_DURATION = 0.34     # generous active parry window (seconds)
+PARRY_COOLDOWN = 0.45     # seconds
+PARRY_RADIUS = 38         # radius around player that reflects orbs / staggers foes
+PARRY_STUN_TIME = 1.6     # seconds an enemy is staggered after being parried
+REFLECT_SPEED_MULT = 1.45 # reflected projectiles fly back faster
+
 # Enemy combat & health settings
-ENEMY_MAX_HP = 2
+ENEMY_MAX_HP = 2          # 2-hit goblins
 ENEMY_CONTACT_DAMAGE = 1
 ENEMY_ATTACK_COOLDOWN = 0.6
 ENEMY_KNOCKBACK = 18      # pixels pushed per hit (single-frame burst)
 ENEMY_HIT_FLASH = 0.12    # seconds of hit feedback
 ENEMY_INVULN_TIME = 0.22  # prevents multi-frame double hits from one thrust
 
-# World 1 hazards & archetypes
+# World 1 & 2 hazards / archetypes
 SPIKE_DAMAGE = 1
 ORB_SPEED = 190
 ORB_DAMAGE = 1
 SPITTER_FIRE_INTERVAL = 2.1
+SENTRY_BOLT_SPEED = 265
+SENTRY_FIRE_INTERVAL = 1.75
 CHARGER_SPEED = 320
 CHARGER_TELEGRAPH_TIME = 0.55
 CHARGER_STUN_TIME = 0.7
 
 # Pickup drops
-HEALTH_DROP_CHANCE = 0.75     # 50% chance on enemy defeat
+HEALTH_DROP_CHANCE = 0.75    # 75% heart drops on enemy defeat
 HEALTH_DROP_AMOUNT = 1
 HEALTH_DROP_LIFETIME = 12.0  # seconds before despawning (blinks in last 2s)
 
 # Debug toggles
 SHOW_DEBUG_HITBOXES = False  # set True to draw sword reach & enemy hit-flash boxes
+
+# Ember Chakram (World 3 / Vault relic)
+CHAKRAM_SPEED = 360.0
+CHAKRAM_RETURN_SPEED = 420.0
+CHAKRAM_MAX_RANGE = 220.0
+CHAKRAM_RADIUS = 9
+CHAKRAM_DAMAGE = 1
+CHAKRAM_COOLDOWN = 0.55
+
+# --- World 3: Ashen Forge ---
+FORGE_ACCENT_COLOR = (255, 118, 42)
+FORGE_EMBER_COLOR = (255, 204, 88)
+FORGE_ASH_COLOR = (58, 46, 48)
+FORGE_STONE_TINT = (92, 68, 66)
+
+CINDER_IMP_HP = 2
+CINDER_IMP_SPEED = 96.0
+CINDER_IMP_DASH_SPEED = 245.0
+CINDER_IMP_DASH_TIME = 0.22
+CINDER_IMP_DASH_COOLDOWN = 1.35
+CINDER_IMP_TELEGRAPH_TIME = 0.30
+CINDER_IMP_AGGRO_RANGE = 230.0
+CINDER_IMP_STUN_COLOR = (255, 232, 160)
+
+FORGE_WARDEN_HP = 12
+FORGE_WARDEN_SPEED = 64.0
+FORGE_WARDEN_DASH_SPEED = 265.0
+FORGE_WARDEN_DASH_TIME = 0.36
+FORGE_WARDEN_TELEGRAPH_TIME = 0.55
+FORGE_WARDEN_ATTACK_COOLDOWN = 1.15
+FORGE_WARDEN_BOLT_SPEED = 185.0
+FORGE_WARDEN_BOLT_COUNT = 5
+FORGE_WARDEN_BOLT_SPREAD_DEG = 56.0
+FORGE_WARDEN_BOLT_RADIUS = 6
+FORGE_WARDEN_BOLT_DAMAGE = 1
+
+BRAZIER_RADIUS = 10
+BRAZIER_UNLIT_COLOR = (74, 62, 60)
+BRAZIER_LIT_OUTER = (255, 108, 36)
+BRAZIER_LIT_INNER = (255, 224, 112)

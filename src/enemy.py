@@ -85,7 +85,7 @@ class Enemy(Character):
         dt: float,
         player_rect: pygame.Rect,
         solid_rects: list[pygame.Rect],
-        projectiles=None,
+        projectiles: list | None = None,
     ) -> None:
         self._update_timers(dt)
         if self.attack_cooldown_timer > 0:
@@ -122,3 +122,8 @@ class Enemy(Character):
             pygame.draw.rect(
                 surface, (255, 235, 200), flash_rect, width=2, border_radius=4
             )
+            
+    def stun(self, duration: float = 0.0) -> None:
+        """Optional hook for enemies that can be staggered by a parry."""
+        self.attack_cooldown_timer = max(self.attack_cooldown_timer, duration)
+        self.is_moving = False

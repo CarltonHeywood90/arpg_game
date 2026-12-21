@@ -3,7 +3,7 @@ from pathlib import Path
 from typing import Any
 import pygame
 from arena import Arena
-from enemies import BoarCharger, BriarSpitter
+from enemies import BoarCharger, BriarSpitter, CinderImp, CrossbowSentry, ForgeWarden, ShieldGuard
 from enemy import Enemy
 from settings import ROOMS_DIR, TILE_SIZE
 
@@ -11,6 +11,10 @@ _ENEMY_FACTORY = {
     "goblin": Enemy,
     "briar_spitter": BriarSpitter,
     "boar_charger": BoarCharger,
+    "crossbow_sentry": CrossbowSentry,
+    "shield_guard": ShieldGuard,
+    "cinder_imp": CinderImp,
+    "forge_warden": ForgeWarden,
 }
 
 

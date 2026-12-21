@@ -97,7 +97,10 @@ class Arena:
                 width_tiles * TILE_SIZE,
                 height_tiles * TILE_SIZE,
             )
-            spawn_col, spawn_row = door["target_spawn"]
+            spawn = door.get("target_spawn", door.get("target_tile"))
+            if spawn is None:
+                continue
+            spawn_col, spawn_row = spawn
             self.door_triggers.append(
                 {
                     "rect": rect,
