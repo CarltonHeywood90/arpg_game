@@ -1,3 +1,4 @@
+import asyncio
 import random
 import sys
 import pygame
@@ -44,13 +45,13 @@ def draw_hp_bar(surface: pygame.Surface, x: int, y: int, hp: int, max_hp: int) -
         pygame.draw.rect(surface, (235, 224, 198), seg_rect, width=1, border_radius=2)
 
 
-def main() -> None:
+async def main() -> None:
     pygame.init()
     screen = pygame.display.set_mode((SCREEN_WIDTH, SCREEN_HEIGHT))
     pygame.display.set_caption("Training Arena - Ironwood & Sunken Bastion")
     clock = pygame.time.Clock()
-    font = pygame.font.SysFont(None, 24)
-    banner_font = pygame.font.SysFont(None, 32)
+    font = pygame.font.Font(None, 24)
+    banner_font = pygame.font.Font(None, 32)
 
     world = World()
     camera = Camera(SCREEN_WIDTH, SCREEN_HEIGHT)
@@ -68,6 +69,7 @@ def main() -> None:
     toast_timer = 0.0
     camera.snap_to(player.rect, arena.width, arena.height)
 
+    is_web = sys.platform == "emscripten"
     running = True
     while running:
         dt = clock.tick(FPS) / 1000.0
@@ -78,7 +80,7 @@ def main() -> None:
             if event.type == pygame.QUIT:
                 running = False
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_ESCAPE:
+                if event.key == pygame.K_ESCAPE and not is_web:
                     running = False
                 elif event.key == pygame.K_m:
                     muted = audio.toggle_mute()
@@ -351,10 +353,11 @@ def main() -> None:
             screen.blit(banner, banner_rect)
 
         pygame.display.flip()
+        await asyncio.sleep(0)
 
-    pygame.quit()
-    sys.exit()
+    if not is_web:
+        pygame.quit()
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())
